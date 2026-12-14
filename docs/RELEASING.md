@@ -16,12 +16,17 @@ does not exist yet), so the workflow owns every version a person would install �
    `.github/workflows/release.yml`, which opens or updates a `chore: version packages`
    PR. That PR applies the bump, writes `CHANGELOG.md`, and deletes the changeset files.
 3. **Merging the version PR publishes.** The same workflow builds and publishes to
-   npmjs.com, then creates the tag and the GitHub release. The `npm` environment is the
-   human gate: with required reviewers set on it, a publish waits for a person.
-4. **The workflow reads the result back.** Its last step asks the registry for the
-   version in `package.json` (`npm view <name>@<version>`). Green means the tarball is
-   really there; red means it is not, and a red release job is the only honest report
-   for a publish that did not happen.
+   npmjs.com, then creates the tag and the GitHub release. The `npm` environment is
+   where a human gate belongs: with required reviewers set on it, a publish waits for
+   a person.
+4. **The workflow reads the result back.** On the push that publishes — the merge of
+   the version PR, where the action reports `has-changesets=false` — the last step
+   asks the registry for the version in `package.json` (`npm view <name>@<version>`).
+   Green means the tarball is really there; red means it is not, and a red release job
+   is the only honest report for a publish that did not happen. On a push that only
+   opens or updates the version PR the step is skipped: `changeset version` has just
+   bumped `package.json` in the runner's working tree to a version that is not
+   published yet, so asking npm for it there could only ever 404.
 
 ## What the publish needs, and why
 
@@ -59,29 +64,36 @@ publishing a first version by hand — a hand-published tarball would carry no
 provenance. The trusted publisher for `arcasilesgroup/ai-shell`, workflow file
 `release.yml` and environment `npm` was configured at the same time.
 
-That leaves no interactive publish. One time, in this order, by a maintainer:
+That leaves no interactive publish.
 
-1. **Confirm the trusted publisher.** npmjs.com → `@arcasiles/ai-shell` → Settings →
-   Trusted publishing: GitHub Actions, repository `arcasilesgroup/ai-shell`, workflow
-   file `release.yml`, environment `npm`. If it is missing, add it now — the package
-   exists, so this needs no publish.
+**What the release needs is one merge.** Merge the `chore: version packages` PR (this
+rename's changeset takes the package to `0.2.0`); CI builds it, publishes it with
+provenance, tags it and moves `latest` off the `0.0.0` placeholder. If a run fails
+without publishing, re-run it on `main`: it publishes what is missing and the read-back
+step proves it.
 
-2. **Let the release workflow publish the first real version.** Merge the
-   `chore: version packages` PR (this rename's changeset takes the package to
-   `0.2.0`); CI builds it, publishes it with provenance, tags it and moves `latest`
-   off the `0.0.0` placeholder. If a run fails without publishing, re-run it on
-   `main`: it publishes what is missing and the read-back step proves it.
+Until that lands, `npm install -g @arcasiles/ai-shell` installs the empty `0.0.0`, so
+the rename and the release should land back to back.
 
-   Until that lands, `npm install -g @arcasiles/ai-shell` installs the empty `0.0.0`,
-   so the rename and the release should land back to back.
+The trusted publisher that makes this work was configured at the same time as the
+placeholders: npmjs.com → `@arcasiles/ai-shell` → Settings → Trusted publishing: GitHub
+Actions, repository `arcasilesgroup/ai-shell`, workflow file `release.yml`, environment
+`npm`. If a publish ever fails with `ENEEDAUTH`, look there first; it can be re-added
+without publishing anything, because the package already exists.
 
-3. **Require 2FA for publishes on the new package:**
+**The rest is one-time maintainer cleanup, and none of it blocks publishing.** It needs
+a maintainer's own `npm login` on npmjs.com; the workflow publishes with OIDC, does not
+read the old name, and does not care whether the old package is deprecated yet.
+
+1. **Require 2FA for publishes on the new package:**
 
    ```sh
    npm access set mfa=publish @arcasiles/ai-shell
    ```
 
-4. **Deprecate the old package,** so anyone still installing it reads the move:
+2. **Deprecate the old package on npmjs.com,** so anyone still installing it reads the
+   move (this is the step that needs the maintainer's npm login — a one-time act, and
+   publishing the new name does not wait on it):
 
    ```sh
    npm deprecate @arcasilesgroup/ai-shell "Moved to @arcasiles/ai-shell: npm uninstall -g @arcasilesgroup/ai-shell && npm install -g @arcasiles/ai-shell"
@@ -91,8 +103,9 @@ That leaves no interactive publish. One time, in this order, by a maintainer:
    installed. The new name's placeholders stay too — they cost nothing and 0.0.0 is a
    legal version that needs no cleanup.
 
-Git tags follow the name: releases from `0.2.0` on are tagged
-`@arcasiles/ai-shell@<version>`, and the tags before it keep the old name.
+Tags keep the `v<version>` shape — this is a single package at the repository root, so
+changesets tags `v<version>` (for example `v0.2.0`) whatever the package is called. The
+existing `v0.1.2` tag keeps its name and does not collide with `v0.2.0`.
 
 Historical `CHANGELOG.md` entries keep the old name. They describe what shipped then,
 and rewriting them would make the record lie.
