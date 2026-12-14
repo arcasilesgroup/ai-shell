@@ -3,7 +3,7 @@
 AI Shell is an open-source CLI that turns natural language into shell commands.
 It is a fork of BuilderIO/ai-shell (MIT), maintained by Arcasiles Group and built
 and governed with ai-engineering. TypeScript, bundled with pkgroll, published to
-npm as `@arcasilesgroup/ai-shell`. Any OpenAI-compatible provider works — the key,
+npm as `@arcasiles/ai-shell`. Any OpenAI-compatible provider works — the key,
 endpoint and model come from the user's own `~/.ai-shell` INI file.
 
 Project identity, vocabulary and prohibitions live in CONSTITUTION.md. Read it first.

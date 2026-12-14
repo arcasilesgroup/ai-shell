@@ -3,6 +3,7 @@ import { execaCommand } from 'execa';
 import { dim } from 'kolorist';
 import { projectName } from '../helpers/constants';
 import i18n from '../helpers/i18n';
+import pkg from '../../package.json';
 
 export default command(
   {
@@ -13,7 +14,9 @@ export default command(
   },
   async () => {
     console.log('');
-    const command = `npm update -g @arcasilesgroup/ai-shell`;
+    // The name comes from package.json, so a rename or a fork cannot leave this
+    // command pointing at a package that no longer exists.
+    const command = `npm update -g ${pkg.name}`;
     console.log(dim(`${i18n.t('Running')}: ${command}`));
     console.log('');
     await execaCommand(command, {

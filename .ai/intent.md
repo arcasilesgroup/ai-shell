@@ -21,7 +21,7 @@
 "current_facts": [
 "TypeScript CLI bundled with pkgroll; Node >= 14",
 "No unit-test runner yet; the gate is typecheck + lint + build + smoke",
-"Package not yet published to npm; scope @arcasilesgroup is not claimed"
+"Package published to npm as @arcasiles/ai-shell"
 ],
 "intended_outcomes": []
 },

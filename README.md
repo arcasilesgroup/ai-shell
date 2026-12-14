@@ -23,7 +23,7 @@
 1. Install AI Shell:
 
    ```sh
-   npm install -g @arcasilesgroup/ai-shell
+   npm install -g @arcasiles/ai-shell
    ```
 
 2. Run the provider wizard:
@@ -127,12 +127,18 @@ ai-eng init          # this machine, and this repository if you say yes
 just check           # the exact gate CI runs
 ```
 
-The rules of the house are in [CONSTITUTION.md](CONSTITUTION.md) and [AGENTS.md](AGENTS.md); release versions come from changesets and publish through CI with OIDC provenance — never from a laptop.
+The rules of the house are in [CONSTITUTION.md](CONSTITUTION.md) and [AGENTS.md](AGENTS.md); release versions come from changesets and publish through CI with OIDC provenance — never from a laptop. The release loop itself is in [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Updating
 
 ```bash
 ai update
+```
+
+The package used to be published as `@arcasilesgroup/ai-shell`. If that is the one you installed, switch once:
+
+```sh
+npm uninstall -g @arcasilesgroup/ai-shell && npm install -g @arcasiles/ai-shell
 ```
 
 ## Contributing
