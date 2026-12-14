@@ -15,18 +15,57 @@ does not exist yet), so the workflow owns every version a person would install �
 2. **The release workflow opens the version PR.** Merging to `main` runs
    `.github/workflows/release.yml`, which opens or updates a `chore: version packages`
    PR. That PR applies the bump, writes `CHANGELOG.md`, and deletes the changeset files.
-3. **Merging the version PR publishes.** The same workflow builds and publishes to
-   npmjs.com, then creates the tag and the GitHub release. The `npm` environment is
-   where a human gate belongs: with required reviewers set on it, a publish waits for
-   a person.
-4. **The workflow reads the result back.** On the push that publishes — the merge of
-   the version PR, where the action reports `has-changesets=false` — the last step
-   asks the registry for the version in `package.json` (`npm view <name>@<version>`).
-   Green means the tarball is really there; red means it is not, and a red release job
-   is the only honest report for a publish that did not happen. On a push that only
-   opens or updates the version PR the step is skipped: `changeset version` has just
-   bumped `package.json` in the runner's working tree to a version that is not
-   published yet, so asking npm for it there could only ever 404.
+3. **Merging the version PR publishes.** The same workflow builds, packs and publishes
+   that tarball to npmjs.com with a direct `npm publish --access public --provenance`
+   (`scripts/publish-release.mjs`), then creates the tag and the GitHub release from
+   the changelog. The `npm` environment is where a human gate belongs: with required
+   reviewers set on it, a publish waits for a person.
+4. **The workflow reads the result back, and waits for it.** On the push that
+   publishes — the merge of the version PR, where the action reports
+   `has-changesets=false` — the publish script polls the registry for up to ten minutes
+   and the last workflow step runs the same check as
+   `node scripts/verify-release.mjs --wait 600`. A version counts as published only
+   when the package document lists it, its tarball URL answers 200 and hashes to
+   `dist.integrity`, its build carries a SLSA provenance attestation, and `latest`
+   points at it. Green means a person can `npm install` it; red means they cannot, and
+   the tag and GitHub release were never created, because the publish script hands the
+   tag to changesets/action last. On a push that only opens or updates the version PR
+   the step is skipped: `changeset version` has just bumped `package.json` in the
+   runner's working tree to a version that is not published yet, so asking npm for it
+   there could only ever 404.
+
+## The 0.2.0 publish, and why the read-back waits
+
+Run 49398089723 (2026-12-14) printed
+`Successfully published: @arcasiles/ai-shell@0.2.0`, created the `v0.2.0` tag and the
+GitHub release, and then failed its own read-back with `E404` three seconds later.
+For a while the registry showed nothing, which looked like a publish that never
+happened. It had happened:
+
+- npm signed the SLSA provenance at 21:33:20 and exited 0 at 21:33:22;
+- the registry committed the package document at 21:36:29 — three minutes and seven
+  seconds later — and its own publish attestation at 21:36:32;
+- the tarball came out of the CDN a few minutes after that.
+
+The publish was fine; the read-back asked once, three seconds in, and gave up. Three
+lessons are now in the workflow and the scripts:
+
+- **Wait for the registry.** `npm publish` exiting 0 means the registry accepted the
+  request, not that the version is readable yet. The read-back polls instead of asking
+  once. Re-running the workflow on `main` is also safe: `scripts/publish-release.mjs`
+  sees an installable version already on npm, publishes nothing, and only creates the
+  `v<version>` tag event if that tag is still missing.
+- **Check the tarball, not `npm view`.** `npm view <name>@<version>` reads metadata,
+  and metadata can exist while the tarball URL still answers 404. The check downloads
+  the tarball and compares its SHA-512 with the integrity the registry recorded, so
+  `@arcasiles/ai-shell@0.2.0` (25,716-byte tarball, `sha512-Ithzq1sZ…`, SLSA provenance
+  from this workflow) is the proof that the version is installable.
+- **Let npm speak, and publish directly.** changesets runs `npm publish --json` with a
+  piped stdio and treats exit code 0 as published, swallowing the output on success.
+  The publish script runs `npm publish` itself with its output in the job log, and
+  publishes the exact tarball it packed, so the hash it later reads back is its own.
+  The `v<version>` tag and the GitHub release are created from changesets/action only
+  after that proof, so a publish that never becomes installable leaves no tag behind.
 
 ## What the publish needs, and why
 
@@ -66,14 +105,12 @@ provenance. The trusted publisher for `arcasilesgroup/ai-shell`, workflow file
 
 That leaves no interactive publish.
 
-**What the release needs is one merge.** Merge the `chore: version packages` PR (this
-rename's changeset takes the package to `0.2.0`); CI builds it, publishes it with
-provenance, tags it and moves `latest` off the `0.0.0` placeholder. If a run fails
-without publishing, re-run it on `main`: it publishes what is missing and the read-back
-step proves it.
-
-Until that lands, `npm install -g @arcasiles/ai-shell` installs the empty `0.0.0`, so
-the rename and the release should land back to back.
+**That release already happened.** The `chore: version packages` PR merged, CI built
+it, published `@arcasiles/ai-shell@0.2.0` with provenance, tagged it `v0.2.0`, moved
+`latest` off the `0.0.0` placeholder and created the GitHub release — the job only went
+red because its read-back asked the registry too early (see
+[The 0.2.0 publish](#the-020-publish-and-why-the-read-back-waits)). `npm install -g
+@arcasiles/ai-shell` installs 0.2.0. No extra publish or version bump is needed.
 
 The trusted publisher that makes this work was configured at the same time as the
 placeholders: npmjs.com → `@arcasiles/ai-shell` → Settings → Trusted publishing: GitHub
