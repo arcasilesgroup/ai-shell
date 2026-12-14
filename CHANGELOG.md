@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+### Minor Changes
+
+- [#45](https://github.com/arcasilesgroup/ai-shell/pull/45) [`231c6fc`](https://github.com/arcasilesgroup/ai-shell/commit/231c6fc4bd484be9f5102bb62740d90db442660d) Thanks [@soydachi](https://github.com/soydachi)! - The package moved to `@arcasiles/ai-shell` (was `@arcasilesgroup/ai-shell`). Public Arcasiles packages are published on npmjs.com under the `@arcasiles` scope; private ones stay on GitHub Packages under `@arcasilesgroup`, and a project that routes `@arcasilesgroup` to GitHub Packages cannot install an npmjs-only package from that same scope.
+
+  Nothing else moves: the binaries are still `ai` and `ai-shell`, the config file is still `~/.ai-shell`, and every provider, language and setting works as it did. `ai update` now updates the new name.
+
+  To switch:
+
+  ```sh
+  npm uninstall -g @arcasilesgroup/ai-shell && npm install -g @arcasiles/ai-shell
+  ```
+
+  The old name keeps its versions; it is deprecated, not unpublished, and receives no further releases.
+
+### Patch Changes
+
+- [#45](https://github.com/arcasilesgroup/ai-shell/pull/45) [`231c6fc`](https://github.com/arcasilesgroup/ai-shell/commit/231c6fc4bd484be9f5102bb62740d90db442660d) Thanks [@soydachi](https://github.com/soydachi)! - Three transitive dependencies move to their patched versions: `cross-spawn` 6.0.6 → 6.0.10 and 7.0.6 → 7.1.2 (command and argument injection on Windows when spawning), and `follow-redirects` 1.16.0 → 1.16.3 (credential headers leaking across redirects). No API, option or behaviour change; `npm audit --omit=dev` reports no vulnerabilities.
+
 ## 0.1.2
 
 ### Patch Changes

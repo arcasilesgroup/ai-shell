@@ -1,7 +1,7 @@
 {
   "name": "@arcasiles/ai-shell",
   "description": "A CLI that converts natural language to shell commands, with any OpenAI-compatible provider.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
