@@ -1,5 +1,5 @@
 {
-  "name": "@arcasilesgroup/ai-shell",
+  "name": "@arcasiles/ai-shell",
   "description": "A CLI that converts natural language to shell commands, with any OpenAI-compatible provider.",
   "version": "0.1.2",
   "type": "module",
@@ -34,7 +34,8 @@
   },
   "publishConfig": {
     "access": "public",
-    "provenance": true
+    "provenance": true,
+    "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
     "start": "jiti ./src/cli.ts",
