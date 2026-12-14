@@ -31,7 +31,7 @@ export function integrityForSha512Hex(hex) {
 
 // npm's own escaping for a package name in a registry URL.
 export function escapedName(name) {
-  return name.replace('/', '%2f');
+  return name.replace(/\//g, '%2f');
 }
 
 const sha512Integrity = (bytes) =>
