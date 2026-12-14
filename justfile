@@ -22,6 +22,7 @@ test:
     #!/usr/bin/env bash
     set -euo pipefail
     node scripts/stream-consume.check.mjs
+    node scripts/verify-release.check.mjs
     tmp="$(mktemp -d)"
     printf 'API_KEY=sk-smoketest\n' > "$tmp/.ai-shell"
     HOME="$tmp" node dist/cli.mjs --version
@@ -38,7 +39,7 @@ security:
 
 counts:
     @echo 'RAN lint=1  # npm run lint (prettier + eslint) checked the whole tree'
-    @echo 'RAN tests=4  # the stream-consume check plus the three smoke assertions in the `test` recipe above'
+    @echo 'RAN tests=5  # the stream-consume check, the release read-back check, and the three smoke assertions in the `test` recipe above'
 
 check: wired build lint test security counts
 

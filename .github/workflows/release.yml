@@ -7,6 +7,19 @@ name: release
 #   that PR merged              ->  same workflow publishes to npm and creates
 #                                   the GitHub release + tag
 #
+# The publish step is scripts/publish-release.mjs, not `changeset publish`.
+# Run 49398089723 (2026-12-14) showed why: changesets runs `npm publish --json`
+# with a piped stdio and treats exit code 0 as published, so its log said
+# "Successfully published: @arcasiles/ai-shell@0.2.0" while nothing was on the
+# registry yet — the registry commits a trusted publish asynchronously (0.2.0's
+# metadata landed 3m07s after npm exited 0, its tarball after that) and the
+# 3-second `npm view` read-back 404'd on a publish that was still in flight.
+# The script publishes the packed tarball with a direct `npm publish --access
+# public --provenance` (npm's own output stays in the log), polls the registry
+# until the tarball really downloads and matches this build, and only then
+# hands changesets/action the git tag that makes it push `v<version>` and create
+# the GitHub release.
+#
 # No NPM_TOKEN exists anywhere. The publish uses npm OIDC trusted publishing:
 # this repo + this workflow file + the "npm" environment are registered once as
 # a trusted publisher on npmjs.com, and package.json's
@@ -78,16 +91,29 @@ jobs:
         uses: changesets/action@8488615a623b1b9c987934bb89eae8af6a946ac1 # v2.1.1
         with:
           version-script: npx changeset version
-          publish-script: npx changeset publish
+          # Never `npx changeset publish`: it hides npm's output and believes
+          # exit code 0. See the header comment and scripts/publish-release.mjs.
+          publish-script: node scripts/publish-release.mjs
           commit-message: 'chore: version packages'
           pr-title: 'chore: version packages'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Fail closed (constitution 11/12): a green release job whose package
-      # version never reached the registry is a lie. The published tarball
-      # must exist for the version in package.json, under the name in
-      # package.json, on the public registry (publishConfig.registry).
+      # version is not installable from npm is a lie. This is the independent
+      # proof at the end of the job — scripts/publish-release.mjs already ran
+      # the same check before it let a tag or release exist.
+      #
+      # It waits instead of asking once: a trusted publish is committed by the
+      # registry asynchronously. 0.2.0's metadata landed 3m07s after npm exited
+      # 0 in run 49398089723, so a read-back taken 3 seconds later 404'd on a
+      # publish that did land (the job went red, npmjs.com has the release).
+      #
+      # And it checks the tarball, not `npm view`: that run also showed the
+      # registry can list a version whose tarball URL still answers 404 for a
+      # while, and `npm view` reads metadata — it would have passed. The check
+      # requires the tarball to download, hash to dist.integrity, carry SLSA
+      # provenance, and be `latest`.
       #
       # Only on the publish path. A push that carries changesets makes the
       # action run `changeset version`, which bumps package.json in the
@@ -97,10 +123,6 @@ jobs:
       # the version PR had been created). The action reports
       # has-changesets=false on the push that had nothing left to version —
       # the merge of the version PR, which is the push that publishes.
-      - name: the version in package.json must exist on npm
+      - name: the version in package.json must be installable from npm
         if: steps.release.outputs['has-changesets'] == 'false'
-        run: |
-          name="$(node -p "require('./package.json').name")"
-          v="$(node -p "require('./package.json').version")"
-          npm view "$name@$v" version
-          echo "npm has $name@$v"
+        run: node scripts/verify-release.mjs --wait 600
